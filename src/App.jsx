@@ -26,6 +26,7 @@ import { loadLocalAvatar, loadAvatarUrl, saveAvatarLocally, clearAvatar, uploadA
 import { checkUpgradeReturn, syncPlanFromSupabase } from './lib/proService'
 import { loadCity } from './lib/cityService'
 import { setStorageUser, removeLegacyKeys } from './lib/userStorage'
+import { setMonitoringUser } from './lib/monitoring'
 import { loadDriverProfile, saveDriverProfile } from './lib/driverProfile'
 
 export default function App() {
@@ -39,6 +40,7 @@ export default function App() {
   // Open this user's private drawer, then load their profile from the database
   const enterAs = async (authUser) => {
     setStorageUser(authUser.id)
+    setMonitoringUser(authUser.id)
     setUser(authUser)
     const profile = await loadDriverProfile(authUser)
     setDriver(profile)
@@ -50,6 +52,7 @@ export default function App() {
 
   const leave = () => {
     setStorageUser(null)
+    setMonitoringUser(null)
     setUser(null)
     setDriver(null)
     setAvatar(null)
