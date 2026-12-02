@@ -8,16 +8,51 @@ import { store } from './userStorage'
 
 const SHIFT_KEY = 'copilot_active_shift'
 const HISTORY_KEY = 'copilot_shift_history'
+const DIRTY_KEY = 'copilot_sync_dirty'      // shift ids changed on this phone, not yet in the cloud
+const HISTORY_LIMIT = 500                    // keep plenty on the phone (full year for taxes)
+
+// Real ids that the database accepts (and that never clash between phones)
+export const newId = () => (crypto.randomUUID ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16) }))
+
+// ── Cloud sync hooks ─────────────────────────────────────────
+let onChange = null
+export function setShiftChangeListener(fn) { onChange = fn }
+
+export function markDirty(shiftId) {
+  try {
+    const set = new Set(JSON.parse(store.getItem(DIRTY_KEY) || '[]'))
+    set.add(shiftId)
+    store.setItem(DIRTY_KEY, JSON.stringify([...set]))
+  } catch {}
+  onChange?.()
+}
+export function getDirtyIds() {
+  try { return JSON.parse(store.getItem(DIRTY_KEY) || '[]') } catch { return [] }
+}
+export function clearDirty(ids) {
+  const done = new Set(ids)
+  const left = getDirtyIds().filter(id => !done.has(id))
+  store.setItem(DIRTY_KEY, JSON.stringify(left))
+}
+
+// Write the full local picture (used by cloud sync after downloading)
+export function replaceLocalData({ active, history }) {
+  if (active) store.setItem(SHIFT_KEY, JSON.stringify(active))
+  else store.removeItem(SHIFT_KEY)
+  store.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, HISTORY_LIMIT)))
+}
 
 export function startShift(startingMileage = 0) {
   const shift = {
-    id: `shift_${Date.now()}`,
+    id: newId(),
     startTime: new Date().toISOString(),
     startingMileage,
     trips: [],
     expenses: [],
   }
   store.setItem(SHIFT_KEY, JSON.stringify(shift))
+  markDirty(shift.id)
   return shift
 }
 
@@ -32,7 +67,7 @@ export function logTripToShift(trip) {
   const shift = getActiveShift()
   if (!shift) return null
   shift.trips.push({
-    id: `trip_${Date.now()}`,
+    id: newId(),
     platform: trip.platform,
     payout: Number(trip.payout) || 0,
     tip: Number(trip.tip) || 0,
@@ -40,6 +75,7 @@ export function logTripToShift(trip) {
     loggedAt: new Date().toISOString(),
   })
   store.setItem(SHIFT_KEY, JSON.stringify(shift))
+  markDirty(shift.id)
   return shift
 }
 
@@ -47,12 +83,13 @@ export function logExpenseToShift(expense) {
   const shift = getActiveShift()
   if (!shift) return null
   shift.expenses.push({
-    id: `exp_${Date.now()}`,
+    id: newId(),
     category: expense.category,
     amount: Number(expense.amount) || 0,
     loggedAt: new Date().toISOString(),
   })
   store.setItem(SHIFT_KEY, JSON.stringify(shift))
+  markDirty(shift.id)
   return shift
 }
 
@@ -65,9 +102,10 @@ export function endShift(endingMileage = 0) {
   try {
     const history = JSON.parse(store.getItem(HISTORY_KEY) || '[]')
     history.unshift(shift)
-    store.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, 30)))
+    store.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, HISTORY_LIMIT)))
   } catch {}
   store.removeItem(SHIFT_KEY)
+  markDirty(shift.id)
   return shift
 }
 

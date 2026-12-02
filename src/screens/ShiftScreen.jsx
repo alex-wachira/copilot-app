@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { PLATFORMS } from '../lib/platforms'
+import { onSyncStatus } from '../lib/cloudSync'
 import { startShift, getActiveShift, logTripToShift, logExpenseToShift, endShift, computeShiftStats, getShiftHistory } from '../lib/shiftService'
 import { Card, SectionLabel } from '../components/UI'
 
@@ -8,6 +9,8 @@ const EXPENSE_CATS = [['fuel','⛽ Gas'],['tolls','🛣 Tolls'],['parking','🅿
 
 export default function ShiftScreen({ driver }) {
   const [shift, setShift]       = useState(getActiveShift())
+  const [sync, setSync]         = useState('idle')
+  useEffect(() => onSyncStatus(setSync), [])
   const [, forceTick]           = useState(0)
   const [showTripForm, setTrip] = useState(false)
   const [showExpForm, setExp]   = useState(false)
@@ -51,6 +54,7 @@ export default function ShiftScreen({ driver }) {
       <div style={{ padding:'20px 0 4px' }}>
         <div style={{ fontSize:13, color:'var(--text-muted)', marginBottom:2 }}>live tracking</div>
         <div style={{ fontSize:24, fontWeight:600, letterSpacing:'-0.3px' }}>Shift Tracker</div>
+        <SyncBadge status={sync} />
       </div>
 
       {/* ── No active shift ── */}
@@ -218,3 +222,16 @@ export default function ShiftScreen({ driver }) {
 
 const lblStyle = { fontSize:11, color:'var(--text-muted)', marginBottom:4 }
 const inputStyle = { width:'100%', padding:'9px 11px', borderRadius:9, border:'1px solid var(--border)', background:'var(--bg)', fontSize:14, color:'var(--text-primary)', outline:'none', fontFamily:'DM Sans,sans-serif' }
+
+// Small "is my data safe?" indicator
+function SyncBadge({ status }) {
+  const map = {
+    saved:   ['☁️ Saved to cloud', 'var(--teal)'],
+    saving:  ['⏳ Saving…', 'var(--text-muted)'],
+    offline: ['📴 Offline — will save when you\'re back online', 'var(--amber-dark)'],
+    error:   ['⚠️ Not saved yet — will retry', 'var(--coral)'],
+  }
+  const m = map[status]
+  if (!m) return null
+  return <div style={{ fontSize:11, fontWeight:500, color:m[1], marginTop:2 }}>{m[0]}</div>
+}

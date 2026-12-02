@@ -27,6 +27,7 @@ import { checkUpgradeReturn, syncPlanFromSupabase } from './lib/proService'
 import { loadCity } from './lib/cityService'
 import { setStorageUser, removeLegacyKeys } from './lib/userStorage'
 import { setMonitoringUser } from './lib/monitoring'
+import { startCloudSync, stopCloudSync, syncNow } from './lib/cloudSync'
 import { loadDriverProfile, saveDriverProfile } from './lib/driverProfile'
 
 export default function App() {
@@ -36,11 +37,14 @@ export default function App() {
   const [tab, setTab]       = useState('home')
   const [avatar, setAvatar] = useState(null)
   const [recoveryMode, setRecoveryMode] = useState(false)
+  const [dataTick, setDataTick] = useState(0)   // bumps when cloud data arrives → screens redraw
 
   // Open this user's private drawer, then load their profile from the database
   const enterAs = async (authUser) => {
     setStorageUser(authUser.id)
     setMonitoringUser(authUser.id)
+    // Upload anything saved offline, then download this driver's shifts from the cloud
+    startCloudSync(authUser.id).then(changed => { if (changed) setDataTick(t => t + 1) }).catch(() => {})
     setUser(authUser)
     const profile = await loadDriverProfile(authUser)
     setDriver(profile)
@@ -51,6 +55,7 @@ export default function App() {
   }
 
   const leave = () => {
+    stopCloudSync()
     setStorageUser(null)
     setMonitoringUser(null)
     setUser(null)
@@ -75,7 +80,12 @@ export default function App() {
       if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true)
       if (event === 'SIGNED_OUT') leave()
     })
-    return () => sub?.subscription?.unsubscribe()
+    // Coming back to the app (e.g. after using it on another phone) → refresh from the cloud
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') syncNow().then(changed => { if (changed) setDataTick(t => t + 1) }).catch(() => {})
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { sub?.subscription?.unsubscribe(); document.removeEventListener('visibilitychange', onVisible) }
   }, [])
 
   // Apply saved theme on load (theme is a device setting, shared on purpose)
@@ -159,7 +169,7 @@ export default function App() {
 
   return (
     <div style={{ display:'flex', flexDirection:'column', minHeight:'100vh' }}>
-      {screens[tab] || screens.home}
+      <div key={dataTick} style={{ display:'contents' }}>{screens[tab] || screens.home}</div>
       <BottomNav active={tab} onChange={setTab} notifCount={unreadNotifs} />
       {surge.showReportPrompt && (
         <SurgeReportPrompt
