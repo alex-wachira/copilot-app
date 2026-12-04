@@ -4,7 +4,7 @@
 // the driver actually logged. No data → zeros + "no data yet".
 // ============================================================
 
-import { getShiftHistory, getActiveShift } from './shiftService'
+import { getShiftHistory, getActiveShift, drivenMiles } from './shiftService'
 
 export const IRS_MILEAGE_RATE = 0.725 // 2026 IRS business standard mileage rate ($/mile)
 const SE_TAX_RATE   = 0.153           // Social Security + Medicare for self-employed
@@ -135,7 +135,11 @@ export function taxSummary(shifts = allShifts(), now = new Date()) {
   // With the standard mileage rate, gas/repairs are already covered by the per-mile amount.
   // Tolls and parking for work trips can be deducted on top.
   const tollsParking = expenses.filter(e => e.category === 'tolls' || e.category === 'parking').reduce((s, e) => s + e.amount, 0)
-  const mileage = y.miles * IRS_MILEAGE_RATE
+  // Business miles = everything driven while working (odometer when entered, otherwise trip miles)
+  const yearShifts = shifts.filter(s => new Date(s.startTime) >= periodStart('year'))
+  const driven = yearShifts.reduce((m, s) => m + drivenMiles(s).miles, 0)
+  const odoShifts = yearShifts.filter(s => drivenMiles(s).source === 'odometer').length
+  const mileage = driven * IRS_MILEAGE_RATE
   const deductions = mileage + tollsParking
   const net = Math.max(0, y.gross - deductions)
   const seTax = net * SE_TAX_BASE * SE_TAX_RATE
@@ -152,20 +156,19 @@ export function taxSummary(shifts = allShifts(), now = new Date()) {
 
   // daily mileage log, last 7 days driven
   const byDay = {}
-  for (const t of allTrips(shifts)) {
-    if (t.at < periodStart('year')) continue
-    const k = t.at.toDateString(); byDay[k] = (byDay[k] || 0) + (t.miles || 0)
+  for (const s of yearShifts) {
+    const k = new Date(s.startTime).toDateString(); byDay[k] = (byDay[k] || 0) + drivenMiles(s).miles
   }
   const mileLog = Object.entries(byDay)
     .sort((a, b) => new Date(b[0]) - new Date(a[0])).slice(0, 7)
     .map(([k, mi]) => ({ date: shortDate(new Date(k)), miles: r2(mi), deduct: r2(mi * IRS_MILEAGE_RATE) }))
 
   return {
-    year: yr, gross: y.gross, miles: y.miles,
+    year: yr, gross: y.gross, miles: r2(driven), paidMiles: y.miles, odoShifts, shiftCount: yearShifts.length,
     mileage: r2(mileage), tollsParking: r2(tollsParking), deductions: r2(deductions),
     net: r2(net), seTax: r2(seTax), incomeSetAside: r2(incomeSetAside), yearTax: r2(yearTax),
     nextQuarter: next.q, nextDue: next.due,
-    mileLog, hasData: y.jobs > 0,
+    mileLog: mileLog.filter(m => m.miles > 0), hasData: y.jobs > 0 || driven > 0,
   }
 }
 

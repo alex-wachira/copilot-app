@@ -9,6 +9,7 @@ import { store } from './userStorage'
 const SHIFT_KEY = 'copilot_active_shift'
 const HISTORY_KEY = 'copilot_shift_history'
 const DIRTY_KEY = 'copilot_sync_dirty'      // shift ids changed on this phone, not yet in the cloud
+const DELETED_KEY = 'copilot_sync_deleted'  // trip/expense ids removed on this phone, to remove in the cloud
 const HISTORY_LIMIT = 500                    // keep plenty on the phone (full year for taxes)
 
 // Real ids that the database accepts (and that never clash between phones)
@@ -34,6 +35,66 @@ export function clearDirty(ids) {
   const done = new Set(ids)
   const left = getDirtyIds().filter(id => !done.has(id))
   store.setItem(DIRTY_KEY, JSON.stringify(left))
+}
+
+export function getPendingDeletes() {
+  try { return JSON.parse(store.getItem(DELETED_KEY) || '[]') } catch { return [] }
+}
+export function clearPendingDeletes(done) {
+  const ids = new Set(done.map(d => d.id))
+  store.setItem(DELETED_KEY, JSON.stringify(getPendingDeletes().filter(d => !ids.has(d.id))))
+}
+function queueDelete(table, id) {
+  const list = getPendingDeletes(); list.push({ table, id })
+  store.setItem(DELETED_KEY, JSON.stringify(list))
+}
+
+// Find a shift (running or finished) and save a changed copy back
+function editShift(shiftId, fn) {
+  const active = getActiveShift()
+  if (active?.id === shiftId) {
+    const next = fn({ ...active, trips: [...active.trips], expenses: [...active.expenses] })
+    store.setItem(SHIFT_KEY, JSON.stringify(next)); markDirty(shiftId); return next
+  }
+  const history = getShiftHistory()
+  const i = history.findIndex(h => h.id === shiftId)
+  if (i < 0) return null
+  const next = fn({ ...history[i], trips: [...history[i].trips], expenses: [...history[i].expenses] })
+  history[i] = next
+  store.setItem(HISTORY_KEY, JSON.stringify(history)); markDirty(shiftId); return next
+}
+
+// Driver corrects a trip (e.g. to match the Uber app)
+export function updateTrip(shiftId, tripId, changes) {
+  return editShift(shiftId, s => ({ ...s, trips: s.trips.map(t => t.id === tripId ? {
+    ...t,
+    ...(changes.platform ? { platform: changes.platform } : {}),
+    ...(changes.payout !== undefined ? { payout: Number(changes.payout) || 0 } : {}),
+    ...(changes.tip !== undefined ? { tip: Number(changes.tip) || 0 } : {}),
+    ...(changes.miles !== undefined ? { miles: Number(changes.miles) || 0 } : {}),
+  } : t) }))
+}
+export function deleteTrip(shiftId, tripId) {
+  queueDelete('trips', tripId)
+  return editShift(shiftId, s => ({ ...s, trips: s.trips.filter(t => t.id !== tripId) }))
+}
+
+// Odometer readings (start / end of shift) — can be fixed later too
+export function setOdometer(shiftId, { start, end }) {
+  return editShift(shiftId, s => ({
+    ...s,
+    ...(start !== undefined ? { startingMileage: Number(start) || 0 } : {}),
+    ...(end !== undefined ? { endingMileage: Number(end) || 0 } : {}),
+  }))
+}
+
+// Miles actually driven this shift: odometer if both readings make sense, else trip miles
+export function drivenMiles(shift) {
+  const tripMiles = (shift?.trips || []).reduce((s, t) => s + (t.miles || 0), 0)
+  const a = Number(shift?.startingMileage) || 0, b = Number(shift?.endingMileage) || 0
+  const odo = b - a
+  if (a > 0 && b > 0 && odo >= tripMiles && odo < 1500) return { miles: odo, source: 'odometer', tripMiles }
+  return { miles: tripMiles, source: 'trips', tripMiles }
 }
 
 // Write the full local picture (used by cloud sync after downloading)
@@ -73,6 +134,7 @@ export function logTripToShift(trip) {
     tip: Number(trip.tip) || 0,
     miles: Number(trip.miles) || 0,
     loggedAt: new Date().toISOString(),
+    ...(trip.source ? { source: trip.source } : {}),
   })
   store.setItem(SHIFT_KEY, JSON.stringify(shift))
   markDirty(shift.id)
@@ -126,9 +188,10 @@ export function computeShiftStats(shift) {
   const totalTips     = shift.trips.reduce((s, t) => s + t.tip, 0)
   const totalMiles    = shift.trips.reduce((s, t) => s + t.miles, 0)
   const totalExpenses = shift.expenses.reduce((s, e) => s + e.amount, 0)
+  const driven        = drivenMiles(shift)
 
-  // IRS mileage-based vehicle cost estimate ($0.725/mi covers gas + wear)
-  const vehicleCost = totalMiles * 0.725
+  // IRS mileage-based vehicle cost estimate ($0.725/mi covers gas + wear) — on ALL miles driven
+  const vehicleCost = driven.miles * 0.725
   const netEarnings = grossEarnings - totalExpenses
 
   return {
@@ -138,6 +201,9 @@ export function computeShiftStats(shift) {
     grossEarnings: round2(grossEarnings),
     totalTips: round2(totalTips),
     totalMiles: round2(totalMiles),
+    drivenMiles: round2(driven.miles),
+    deadMiles: driven.source === 'odometer' ? round2(Math.max(0, driven.miles - totalMiles)) : null,
+    milesSource: driven.source,
     totalExpenses: round2(totalExpenses),
     grossPerHour: round2(grossEarnings / hoursElapsed),
     // TRUE hourly rate: after expenses AND estimated vehicle cost

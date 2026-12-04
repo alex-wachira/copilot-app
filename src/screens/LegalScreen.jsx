@@ -5,7 +5,7 @@
 // reviewed (or run through Termly / iubenda) before charging money.
 // ============================================================
 
-const UPDATED = 'November 27, 2026'
+const UPDATED = 'December 2, 2026'
 const COMPANY = 'ArtifactAI Productions'
 const APP     = 'Co-Pilot'
 const SITE    = 'drivercopilot.app'
@@ -108,7 +108,8 @@ const PRIVACY = {
         'Profile: city, weekly goal, which gig apps you drive for, vehicle details, and an optional profile photo.',
         'Work records you enter: shifts, trips, payouts, tips, expenses, mileage and offer evaluations.',
         'Surge or demand reports you choose to submit (including the location you report).',
-        'Questions you ask the AI assistant.',
+        'Questions you ask the AI assistant, and trip screenshots you choose to scan.',
+        'Odometer readings you enter at the start and end of a shift.',
       ]],
     ['2. Information collected automatically',
       [
@@ -129,7 +130,7 @@ const PRIVACY = {
       [
         'Supabase — database, login and file storage (account, profile, work records, photo).',
         'Vercel — hosts the website (technical request logs).',
-        'Google (Gemini API) — powers the AI assistant. Your question and a short summary of your earnings context are sent to Google to generate an answer. While we use Google\'s free tier, Google may use these prompts and answers to improve its products, and they may be reviewed by people. Please don\'t put sensitive personal details in the chat. We will update this notice when we move to a paid plan with different terms.',
+        'Google (Gemini API) — powers the AI assistant and the trip-screenshot scanner. Your question and a short summary of your earnings context, or a trip screenshot you choose to scan, are sent to Google to generate an answer. Screenshots are not stored by Co-Pilot. While we use Google\'s free tier, Google may use these prompts and answers to improve its products, and they may be reviewed by people. Please don\'t put sensitive personal details in the chat. We will update this notice when we move to a paid plan with different terms.',
         'OpenStreetMap and its Overpass and Nominatim services — map tiles, city search and nearby places (these receive the map area or city you look at, not your account details).',
         'Resend — delivers account emails (your email address).',
         'A payment provider — only if you buy a paid plan, to process your payment. We never see or store your full card number.',

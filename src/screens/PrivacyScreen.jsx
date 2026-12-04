@@ -21,7 +21,7 @@ const DATA_COLLECTED = [
 
 const THIRD_PARTIES = [
   { name:'Supabase', role:'Database & authentication', data:'Account, trips, expenses (encrypted at rest)' },
-  { name:'Google (Gemini)', role:'AI assistant', data:'Your questions + a short earnings summary. On the free tier Google may use these to improve its products — avoid sharing sensitive details in chat.' },
+  { name:'Google (Gemini)', role:'AI assistant', data:'Your questions + a short earnings summary, and trip screenshots you scan. On the free tier Google may use these to improve its products — avoid sharing sensitive details in chat.' },
   { name:'Vercel', role:'App hosting', data:'Standard web logs (IP, browser type)' },
   { name:'OpenStreetMap', role:'Maps & places', data:'The map area or city you view (no account details)' },
   { name:'Resend', role:'Account emails', data:'Your email address, to send confirmations and password resets' },

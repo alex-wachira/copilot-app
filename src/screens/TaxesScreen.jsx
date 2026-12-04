@@ -25,7 +25,7 @@ export default function TaxesScreen() {
   const money = (n) => `$${Math.round(n).toLocaleString()}`
 
   const deductions = [
-    { icon:'car', color:'teal', label:'Mileage', sub:`${t.miles.toLocaleString()} mi · $${IRS_MILEAGE_RATE}/mi (2026 IRS rate)`, amount:t.mileage },
+    { icon:'car', color:'teal', label:'Mileage', sub:`${t.miles.toLocaleString()} mi driven · $${IRS_MILEAGE_RATE}/mi (2026 IRS rate)${t.shiftCount ? ` · odometer on ${t.odoShifts} of ${t.shiftCount} shifts` : ''}`, amount:t.mileage },
     { icon:'wrench', color:'purple', label:'Tolls & parking', sub:'Logged on your shifts', amount:t.tollsParking },
   ]
 
@@ -82,7 +82,7 @@ export default function TaxesScreen() {
       <SectionLabel>Mileage log</SectionLabel>
       <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '11px 14px', borderBottom: t.mileLog.length ? '1px solid var(--border)' : 'none' }}>
-          <div style={{ fontSize: 13, fontWeight: 600 }}>Days driven (miles you logged)</div>
+          <div style={{ fontSize: 13, fontWeight: 600 }}>Days driven (all business miles)</div>
           <button onClick={exportTaxCSV} disabled={!t.hasData} style={{ fontSize: 12, color: t.hasData ? 'var(--teal)' : 'var(--text-muted)', background: 'none', border: 'none', cursor: t.hasData ? 'pointer' : 'default', fontWeight: 500 }}>
             ⬇ Export CSV
           </button>

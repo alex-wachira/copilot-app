@@ -15,6 +15,7 @@ import { store } from './userStorage'
 import {
   getActiveShift, getShiftHistory, replaceLocalData,
   getDirtyIds, clearDirty, markDirty, newId, setShiftChangeListener,
+  getPendingDeletes, clearPendingDeletes,
 } from './shiftService'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -84,12 +85,21 @@ async function pushDirty() {
   if (running) return running
   running = (async () => {
     const dirty = getDirtyIds()
-    if (!dirty.length) { setStatus('saved'); return }
+    const deletes = getPendingDeletes()
+    if (!dirty.length && !deletes.length) { setStatus('saved'); return }
     if (!navigator.onLine) { setStatus('offline'); return }
     setStatus('saving')
     const all = [getActiveShift(), ...getShiftHistory()].filter(Boolean)
     const shifts = all.filter(s => dirty.includes(s.id))
     try {
+      for (const table of ['trips', 'expenses']) {
+        const ids = deletes.filter(d => d.table === table).map(d => d.id)
+        if (ids.length) {
+          const { error } = await supabase.from(table).delete().in('id', ids)
+          if (error) throw error
+        }
+      }
+      clearPendingDeletes(deletes)
       for (const s of shifts) await pushShift(s)
       // ids that are dirty but no longer exist locally can't be uploaded — drop them
       clearDirty(dirty)
@@ -168,6 +178,10 @@ async function pullAll() {
       .map(e => ({ id: e.id, category: e.category, amount: Number(e.amount) || 0, loggedAt: e.created_at }))
       .sort((a, b) => new Date(a.loggedAt) - new Date(b.loggedAt)),
   }))
+
+  // Trips removed on this phone but not yet removed in the cloud stay hidden
+  const gone = new Set(getPendingDeletes().map(d => d.id))
+  for (const s of cloud) { s.trips = s.trips.filter(t => !gone.has(t.id)); s.expenses = s.expenses.filter(e => !gone.has(e.id)) }
 
   // Anything still waiting to upload wins over the cloud copy
   const pending = new Set(getDirtyIds())
