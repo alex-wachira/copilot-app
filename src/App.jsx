@@ -15,6 +15,7 @@ import ShiftScreen from './screens/ShiftScreen'
 import ResetPasswordScreen from './screens/ResetPasswordScreen'
 import PrivacyScreen from './screens/PrivacyScreen'
 import LegalScreen, { LEGAL_PATHS } from './screens/LegalScreen'
+import FeedbackScreen from './screens/FeedbackScreen'
 import VehicleScreen from './screens/VehicleScreen'
 import OracleScreen from './screens/OracleScreen'
 import { supabase } from './lib/supabase'
@@ -34,7 +35,9 @@ export default function App() {
   const [driver, setDriver] = useState(null)
   const [user, setUser]     = useState(null)     // the signed-in Supabase user
   const [booting, setBooting] = useState(true)   // true while we check for a saved login
-  const [tab, setTab]       = useState('home')
+  const [tab, setTabRaw]    = useState('home')
+  const [prevTab, setPrevTab] = useState(null)   // which screen they were on before opening Feedback
+  const setTab = (t) => setTabRaw(cur => { if (cur !== 'more' && cur !== t) setPrevTab(cur); return t })
   const [avatar, setAvatar] = useState(null)
   const [recoveryMode, setRecoveryMode] = useState(false)
   const [dataTick, setDataTick] = useState(0)   // bumps when cloud data arrives → screens redraw
@@ -162,6 +165,7 @@ export default function App() {
     taxes:     <TaxesScreen />,
     notifs:    <NotificationsScreen driver={driver} onTabChange={setTab} onRead={() => setNotifTick(t => t + 1)} />,
     privacy:   <PrivacyScreen driver={driver} onSignOut={handleSignOut} onBack={() => setTab('more')} />,
+    feedback:  <FeedbackScreen onBack={() => setTab('more')} lastScreen={prevTab} />,
     vehicle:   <VehicleScreen onBack={() => setTab('more')} />,
     oracle:    <OracleScreen driver={driver} onBack={() => setTab('more')} />,
     more:      <ProfileScreen driver={driver} avatar={avatar} onAvatarChange={handleAvatarChange} onDriverUpdate={handleDriverUpdate} onSignOut={handleSignOut} onTabChange={setTab} />,

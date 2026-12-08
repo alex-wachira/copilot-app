@@ -6,27 +6,26 @@ import { searchCities, saveCity, loadCity } from '../lib/cityService'
 import { startUpgrade, isPro } from '../lib/proService'
 
 const PRO_FEATURES = [
-  { icon: 'bolt', label: 'Live surge zone map', desc: 'Real-time heatmap with multipliers' },
-  { icon: 'robot', label: 'Co-Pilot AI assistant', desc: 'Knows your earnings, surge & taxes' },
-  { icon: 'calendar', label: 'AI shift planner', desc: '7-day optimized schedule + tip estimator' },
-  { icon: 'arrows-exchange', label: 'Cross-platform optimizer', desc: 'Tells you which app pays more right now' },
-  { icon: 'receipt-2', label: 'Full tax reports + PDF', desc: 'Auto mileage log + quarterly estimates' },
-  { icon: 'trophy', label: 'City leaderboard', desc: 'Compete anonymously with local drivers' },
-  { icon: 'bell', label: 'Surge push notifications', desc: 'Alerts when surge hits your area' },
-  { icon: 'chart-line', label: 'Advanced earnings analytics', desc: 'Trends, forecasts, per-platform breakdown' },
-  { icon: 'coin', label: 'DoorDash tip estimator', desc: 'Predict hidden tips before accepting' },
-  { icon: 'map-pin', label: 'Restaurant hot zones', desc: 'Best delivery pickup spots in your city' },
+  { icon: 'robot', label: 'Co-Pilot AI assistant', desc: 'Coaching based on your own logged earnings' },
+  { icon: 'camera', label: 'Trip screenshot scanner', desc: 'Snap the trip summary — payout, tip & miles fill in' },
+  { icon: 'receipt-2', label: 'Tax center', desc: 'Every mile at the IRS rate + quarterly set-aside estimates' },
+  { icon: 'map', label: 'Demand map for your city', desc: 'Airports, nightlife, campuses & restaurant clusters' },
+  { icon: 'calendar', label: '7-day shift planner', desc: 'Busiest hours for your apps, priced at your own $/hr' },
+  { icon: 'chart-line', label: 'Earnings analytics', desc: 'Best day, best hour, per-app breakdown' },
+  { icon: 'coin', label: 'DoorDash tip estimator', desc: 'Rough guess at "$8+" tips before you accept' },
+  { icon: 'car', label: 'Vehicle costs', desc: 'True profit per trip after gas & wear' },
 ]
 
 const menuItems = [
-  { icon: 'map', label: '🔮 Event Oracle', sub: 'Future demand — get there first', tab: 'oracle' },
+  { icon: 'map', label: '🔮 Event Oracle', sub: 'Big venues & when crowds leave', tab: 'oracle' },
   { icon: 'chart-bar', label: '🚗 My Vehicle', sub: 'Net profit, maintenance & tax vault', tab: 'vehicle' },
   { icon: 'chart-bar', label: 'Earnings history', sub: 'Weekly & monthly breakdowns', tab: 'earnings' },
-  { icon: 'map', label: 'Surge map', sub: 'Live zones + hot zones', tab: 'map' },
-  { icon: 'receipt', label: 'Tax center', sub: 'Deductions, mileage, reports', tab: 'taxes' },
-  { icon: 'bell', label: 'Notifications', sub: 'Alerts & updates', tab: 'notifs' },
-  { icon: 'trophy', label: 'Leaderboard', sub: 'City rankings', tab: 'board' },
-  { icon: 'chart-bar', label: 'Shift planner', sub: '7-day AI schedule + tip estimator', tab: 'planner' },
+  { icon: 'map', label: 'Demand map', sub: 'Busy areas + restaurant clusters', tab: 'map' },
+  { icon: 'receipt', label: 'Tax center', sub: 'Deductions, mileage, set-aside', tab: 'taxes' },
+  { icon: 'bell', label: 'Notifications', sub: 'Goal, shift & tax reminders', tab: 'notifs' },
+  { icon: 'trophy', label: 'Personal bests', sub: 'Your records & achievements', tab: 'board' },
+  { icon: 'chart-bar', label: 'Shift planner', sub: 'Best hours for the next 7 days', tab: 'planner' },
+  { icon: 'bell', label: '💬 Send feedback', sub: 'Report a bug or suggest an idea', tab: 'feedback' },
 ]
 
 export default function ProfileScreen({ driver, avatar, onAvatarChange, onDriverUpdate, onSignOut, onTabChange }) {
@@ -135,7 +134,7 @@ export default function ProfileScreen({ driver, avatar, onAvatarChange, onDriver
               {platforms.map(id=><span key={id} style={{ fontSize:11, fontWeight:600, padding:'2px 8px', borderRadius:20, background:'var(--gray-50)', color:'var(--text-muted)' }}>{PLATFORMS[id]?.name}</span>)}
             </div>
           </div>
-          <div style={{ background: pro?'var(--amber-light)':'var(--teal-light)', color: pro?'var(--amber-dark)':'var(--teal-dark)', fontSize:12, fontWeight:600, padding:'4px 10px', borderRadius:20 }}>{pro?'👑 Pro':'Free'}</div>
+          <div style={{ background: pro?'var(--amber-light)':'var(--teal-light)', color: pro?'var(--amber-dark)':'var(--teal-dark)', fontSize:12, fontWeight:600, padding:'4px 10px', borderRadius:20 }}>{pro?'👑 Pro':'Beta'}</div>
         </div>
       </Card>
 
@@ -145,15 +144,15 @@ export default function ProfileScreen({ driver, avatar, onAvatarChange, onDriver
           <div style={{ fontSize:26 }}>👑</div>
           <div style={{ flex:1 }}>
             <div style={{ fontSize:15, fontWeight:700, color:'var(--amber)' }}>Pro member</div>
-            <div style={{ fontSize:12, color:'rgba(255,255,255,0.5)' }}>All features unlocked · Manage billing via your Stripe email receipt</div>
+            <div style={{ fontSize:12, color:'rgba(255,255,255,0.5)' }}>All features unlocked</div>
           </div>
         </div>
       ) : (
       <div style={{ background:'#141414', borderRadius:16, padding:'18px', marginBottom:10, position:'relative', overflow:'hidden' }}>
         <div style={{ position:'absolute', top:-20, right:-20, width:120, height:120, borderRadius:'50%', background:'rgba(239,159,39,0.12)' }}/>
-        <div style={{ fontSize:11, color:'var(--amber)', fontWeight:600, letterSpacing:'0.05em', textTransform:'uppercase', marginBottom:4 }}>Go Pro — $12/mo</div>
-        <div style={{ fontSize:18, fontWeight:600, color:'#fff', marginBottom:4 }}>Unlock the full Co-Pilot</div>
-        <div style={{ fontSize:13, color:'rgba(255,255,255,0.45)', marginBottom:12 }}>Everything you need to earn more every shift</div>
+        <div style={{ fontSize:11, color:'var(--amber)', fontWeight:600, letterSpacing:'0.05em', textTransform:'uppercase', marginBottom:4 }}>Beta · everything free</div>
+        <div style={{ fontSize:18, fontWeight:600, color:'#fff', marginBottom:4 }}>You have the full Co-Pilot</div>
+        <div style={{ fontSize:13, color:'rgba(255,255,255,0.45)', marginBottom:12 }}>Every feature is unlocked while we're in beta. Thanks for testing!</div>
 
         {/* Show first 4 features always, rest on expand */}
         {PRO_FEATURES.slice(0, showPro ? PRO_FEATURES.length : 4).map(f=>(
@@ -170,10 +169,9 @@ export default function ProfileScreen({ driver, avatar, onAvatarChange, onDriver
           {showPro?'Show less ↑':`+ ${PRO_FEATURES.length - 4} more features`}
         </button>
 
-        <button onClick={handleUpgrade} style={{ width:'100%', background:'var(--amber)', color:'#141414', border:'none', borderRadius:10, padding:'13px', fontSize:15, fontWeight:700, cursor:'pointer', marginTop:4 }}>
-          Upgrade to Pro — $12/mo
+        <button onClick={() => onTabChange && onTabChange('feedback')} style={{ width:'100%', background:'var(--amber)', color:'#141414', border:'none', borderRadius:10, padding:'13px', fontSize:15, fontWeight:700, cursor:'pointer', marginTop:4 }}>
+          💬 Tell us what to improve
         </button>
-        <div style={{ textAlign:'center', fontSize:11, color:'rgba(255,255,255,0.3)', marginTop:8 }}>Cancel anytime · No contracts · Secure checkout by Stripe</div>
       </div>
       )}
 
@@ -207,7 +205,7 @@ export default function ProfileScreen({ driver, avatar, onAvatarChange, onDriver
           <div style={{ display:'flex', alignItems:'center', gap:10 }}>
             <div style={{ flex:1 }}>
               <div style={{ fontSize:13, fontWeight:500 }}>Home city</div>
-              <div style={{ fontSize:11, color:'var(--text-muted)', marginTop:1 }}>{city} · used for maps & surge predictions</div>
+              <div style={{ fontSize:11, color:'var(--text-muted)', marginTop:1 }}>{city} · used for your demand map</div>
             </div>
             <button onClick={()=>setEditCity(p=>!p)} style={{ fontSize:12, color:'var(--teal)', background:'none', border:'1px solid var(--teal-light)', borderRadius:8, padding:'4px 10px', cursor:'pointer', fontWeight:500 }}>
               {editCity?'Cancel':'Change'}
@@ -242,8 +240,8 @@ export default function ProfileScreen({ driver, avatar, onAvatarChange, onDriver
         {/* Notifications toggle */}
         <div style={{ padding:'12px 14px', borderBottom:'1px solid var(--border)', display:'flex', alignItems:'center', gap:10 }}>
           <div style={{ flex:1 }}>
-            <div style={{ fontSize:13, fontWeight:500 }}>Surge notifications</div>
-            <div style={{ fontSize:11, color:'var(--text-muted)', marginTop:1 }}>Alerts when surge hits your area</div>
+            <div style={{ fontSize:13, fontWeight:500 }}>In-app reminders</div>
+            <div style={{ fontSize:11, color:'var(--text-muted)', marginTop:1 }}>Goal milestones, long-shift breaks, tax due dates</div>
           </div>
           <div onClick={()=>setNotifs(p=>!p)} style={{ width:44, height:24, borderRadius:12, background:notifications?'var(--teal)':'var(--gray-50)', border:`1px solid ${notifications?'var(--teal)':'var(--border)'}`, cursor:'pointer', position:'relative', transition:'all 0.2s' }}>
             <div style={{ position:'absolute', top:2, left:notifications?22:2, width:18, height:18, borderRadius:'50%', background:'#fff', transition:'left 0.2s', boxShadow:'0 1px 3px rgba(0,0,0,0.2)' }}/>
