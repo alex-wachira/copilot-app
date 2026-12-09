@@ -16,6 +16,7 @@ export default function ShiftPlannerScreen({ driver }) {
   const [tipInputs, setTipInputs]     = useState({ orderTotal: 35, distanceMiles: 3, restaurantType: 'italian', hourOfDay: new Date().getHours() })
   const tip = estimateHiddenTip(tipInputs)
   const weekShiftPlan = buildWeekPlan(driver?.platforms || ['uber'])
+  const packageOnly = weekShiftPlan.every(d => d.windows.length === 0)
   const rate = myHourlyRate()
   const totalEstWeek = rate ? weekShiftPlan.reduce((s,d) => s + d.totalEst, 0) : null
   const totalHours = weekShiftPlan.reduce((s,d) => s + d.totalHours, 0)
@@ -82,6 +83,11 @@ export default function ShiftPlannerScreen({ driver }) {
         </div>
       </Card>
 
+      {packageOnly && (
+        <Card style={{ marginBottom:10, fontSize:13, color:'var(--text-secondary)', lineHeight:1.55 }}>
+          📦 Package apps like Amazon Flex and Roadie hand out scheduled blocks inside their own app, so there's no "busy hours" pattern to plan around. Add a rideshare, food or grocery app in <strong>More → My apps</strong> to see suggested hours here.
+        </Card>
+      )}
       {/* Weekly summary — only with the driver's own numbers */}
       {rate && (() => {
         const goal = driver?.weeklyGoal || 1000

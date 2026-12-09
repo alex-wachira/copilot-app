@@ -11,6 +11,7 @@
 // ============================================================
 
 import { supabase } from './supabase'
+import { PLATFORMS } from './platforms'
 import { store } from './userStorage'
 import {
   getActiveShift, getShiftHistory, replaceLocalData,
@@ -19,7 +20,7 @@ import {
 } from './shiftService'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const PLATFORM_OK = ['uber', 'lyft', 'doordash', 'ubereats', 'grubhub', 'instacart', 'other']
+const PLATFORM_OK = Object.keys(PLATFORMS)
 const MIGRATED_KEY = 'copilot_cloud_migrated'
 
 let userId = null

@@ -109,4 +109,12 @@ describe('shifts saved to the cloud', () => {
     expect(ss.getShiftHistory()).toHaveLength(0)
     expect(ss.getActiveShift()).toBeNull()
   })
+  it('saves trips from the newer gig apps (Instacart, Amazon Flex…)', async () => {
+    await startCloudSync('u1')
+    ss.startShift()
+    ss.logTripToShift({ platform: 'instacart', payout: 18, tip: 6, miles: 7 })
+    ss.logTripToShift({ platform: 'amazonflex', payout: 72, tip: 0, miles: 40 })
+    ss.endShift(); await syncNow()
+    expect([...db.trips.values()].map(t => t.platform).sort()).toEqual(['amazonflex', 'instacart'])
+  })
 })

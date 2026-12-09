@@ -63,11 +63,59 @@ export const PLATFORMS = {
     terminology: { order: 'delivery', customer: 'customer', zone: 'delivery zone', boost: 'Missions' },
     uniqueMetrics: { missions: true, scheduledBlocks: true },
   },
+
+  // ── Grocery & shopping ──
+  instacart: {
+    id: 'instacart', name: 'Instacart', type: 'shopping',
+    color: '#0AAD0A', colorLight: '#E6F6E6', colorText: '#0B3B0B', logo: 'IC',
+    metrics: ['earnings_per_hour', 'acceptance_rate', 'tip_rate'],
+    terminology: { order: 'batch', customer: 'customer', zone: 'busy area', boost: 'Boost' },
+  },
+  spark: {
+    id: 'spark', name: 'Walmart Spark', type: 'shopping',
+    color: '#0071DC', colorLight: '#E5F0FC', colorText: '#0A2A52', logo: 'WS',
+    metrics: ['earnings_per_hour', 'acceptance_rate', 'tip_rate'],
+    terminology: { order: 'trip', customer: 'customer', zone: 'zone', boost: 'Incentive' },
+  },
+  shipt: {
+    id: 'shipt', name: 'Shipt', type: 'shopping',
+    color: '#2A8703', colorLight: '#EAF5E3', colorText: '#163F04', logo: 'SH',
+    metrics: ['earnings_per_hour', 'tip_rate'],
+    terminology: { order: 'order', customer: 'member', zone: 'metro', boost: 'Promo' },
+  },
+  gopuff: {
+    id: 'gopuff', name: 'Gopuff', type: 'delivery',
+    color: '#00A4FF', colorLight: '#E5F5FF', colorText: '#003A5C', logo: 'GP',
+    metrics: ['earnings_per_hour', 'tip_rate'],
+    terminology: { order: 'delivery', customer: 'customer', zone: 'facility', boost: 'Surge' },
+  },
+  // ── Packages ──
+  amazonflex: {
+    id: 'amazonflex', name: 'Amazon Flex', type: 'package',
+    color: '#FF9900', colorLight: '#FFF3E0', colorText: '#4D2E00', logo: 'AF',
+    metrics: ['earnings_per_hour', 'blocks'],
+    terminology: { order: 'block', customer: 'customer', zone: 'station', boost: 'Surge block' },
+  },
+  roadie: {
+    id: 'roadie', name: 'Roadie', type: 'package',
+    color: '#5A2D82', colorLight: '#F0EAF6', colorText: '#2A1340', logo: 'RD',
+    metrics: ['earnings_per_hour'],
+    terminology: { order: 'gig', customer: 'sender', zone: 'area', boost: 'Bonus' },
+  },
+  other: {
+    id: 'other', name: 'Other gig', type: 'other',
+    color: '#6B6B66', colorLight: '#EFEEEA', colorText: '#2C2C2A', logo: '+',
+    metrics: ['earnings_per_hour'],
+    terminology: { order: 'job', customer: 'customer', zone: 'area', boost: 'bonus' },
+  },
 }
 
 export const PLATFORM_LIST = Object.values(PLATFORMS)
 export const DELIVERY_PLATFORMS = PLATFORM_LIST.filter(p => p.type === 'delivery')
 export const RIDESHARE_PLATFORMS = PLATFORM_LIST.filter(p => p.type === 'rideshare')
+export const TYPE_LABEL = { rideshare: 'Rideshare', delivery: 'Food delivery', shopping: 'Grocery & shopping', package: 'Package delivery', other: 'Any other gig' }
+// Apps whose busy times follow meal & evening ordering patterns
+export const isOrderBased = (id) => ['delivery', 'shopping'].includes(PLATFORMS[id]?.type)
 
 // Per-platform mock earnings data
 export const PLATFORM_EARNINGS = {

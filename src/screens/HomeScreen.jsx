@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PLATFORMS } from '../lib/platforms'
+import { PLATFORMS, isOrderBased } from '../lib/platforms'
 import { Card, SectionLabel, AINudge, ProgressBar } from '../components/UI'
 import { getActiveShift, computeShiftStats } from '../lib/shiftService'
 import { periodStats, platformToday, streakDays, hoursOnlineToday, allTrips, hourLabel } from '../lib/realStats'
@@ -13,8 +13,9 @@ const TYPE_WHY = { downtown:'commuters', airport:'airport runs', nightlife:'bar 
 // Demand pattern by hour (same rules as the map) + the driver's OWN $/hr in that hour, if logged
 function buildHours(platforms) {
   const ride = platforms.some(id => PLATFORMS[id]?.type === 'rideshare')
-  const food = platforms.some(id => PLATFORMS[id]?.type === 'delivery')
+  const food = platforms.some(isOrderBased)
   const types = [...(ride ? ['downtown','nightlife'] : []), ...(food ? ['food'] : [])]  // airport shown on the map instead
+  if (!types.length) return []   // package-only apps (e.g. Amazon Flex) schedule blocks in their own app
   const trips = allTrips()
   const now = new Date()
   return HOURS.map(hr => {
@@ -173,6 +174,7 @@ export default function HomeScreen({ driver, avatar, onTabChange }) {
         </Card>
       </>}
 
+      {hours.length > 0 && <>
       <SectionLabel>Best hours today</SectionLabel>
       <Card style={{ marginBottom:16 }}>
         <div style={{ display:'flex', gap:3, alignItems:'flex-end', height:52, marginBottom:6 }}>
@@ -226,6 +228,7 @@ export default function HomeScreen({ driver, avatar, onTabChange }) {
           <span style={{ marginLeft:'auto' }}>Typical pattern · tap a bar</span>
         </div>
       </Card>
+      </>}
     </div>
   )
 }

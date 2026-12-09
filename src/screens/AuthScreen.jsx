@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { PLATFORMS, PLATFORM_LIST } from '../lib/platforms'
+import { PLATFORMS, PLATFORM_LIST, TYPE_LABEL } from '../lib/platforms'
 import { markOnboarded } from '../lib/driverProfile'
 
 function PlatformBadge({ platform, selected, onToggle }) {
@@ -16,7 +16,7 @@ function PlatformBadge({ platform, selected, onToggle }) {
       </div>
       <div style={{ flex:1 }}>
         <div style={{ fontSize:14, fontWeight:600, color:'var(--text-primary)' }}>{p.name}</div>
-        <div style={{ fontSize:11, color:'var(--text-muted)', marginTop:1 }}>{p.type==='rideshare'?'Rideshare':'Food delivery'}</div>
+        <div style={{ fontSize:11, color:'var(--text-muted)', marginTop:1 }}>{TYPE_LABEL[p.type]}</div>
       </div>
       <div style={{ width:20, height:20, borderRadius:'50%', border:selected?'2px solid #1D9E75':'1.5px solid var(--border)', background:selected?'#1D9E75':'transparent', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, transition:'all 0.15s' }}>
         {selected&&<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}

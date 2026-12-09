@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { PLATFORMS } from '../lib/platforms'
+import { PLATFORMS, PLATFORM_LIST, TYPE_LABEL } from '../lib/platforms'
 import { Card, SectionLabel } from '../components/UI'
 import { getUnlockedAchievements } from '../lib/shiftService'
 import { searchCities, saveCity, loadCity } from '../lib/cityService'
@@ -34,6 +34,8 @@ export default function ProfileScreen({ driver, avatar, onAvatarChange, onDriver
   const [weeklyGoal, setWeeklyGoal] = useState(driver?.weeklyGoal || 1000)
   const [city, setCity]             = useState(() => driver?.city || loadCity()?.label || 'Chicago')
   const [saveNote, setSaveNote]     = useState('')
+  const [editApps, setEditApps]     = useState(false)
+  const [myApps, setMyApps]         = useState(driver?.platforms || ['uber'])
   const [citySearch, setCitySearch] = useState('')
   const [cityResults, setCityRes]   = useState([])
   const [editCity, setEditCity]     = useState(false)
@@ -131,7 +133,7 @@ export default function ProfileScreen({ driver, avatar, onAvatarChange, onDriver
               {uploading ? 'Uploading...' : 'Tap photo to update'}
             </div>
             <div style={{ display:'flex', gap:4, marginTop:6, flexWrap:'wrap' }}>
-              {platforms.map(id=><span key={id} style={{ fontSize:11, fontWeight:600, padding:'2px 8px', borderRadius:20, background:'var(--gray-50)', color:'var(--text-muted)' }}>{PLATFORMS[id]?.name}</span>)}
+              {myApps.map(id=><span key={id} style={{ fontSize:11, fontWeight:600, padding:'2px 8px', borderRadius:20, background:'var(--gray-50)', color:'var(--text-muted)' }}>{PLATFORMS[id]?.name}</span>)}
             </div>
           </div>
           <div style={{ background: pro?'var(--amber-light)':'var(--teal-light)', color: pro?'var(--amber-dark)':'var(--teal-dark)', fontSize:12, fontWeight:600, padding:'4px 10px', borderRadius:20 }}>{pro?'👑 Pro':'Beta'}</div>
@@ -178,6 +180,47 @@ export default function ProfileScreen({ driver, avatar, onAvatarChange, onDriver
       {/* Settings */}
       <SectionLabel>Settings</SectionLabel>
       <Card style={{ padding:0, overflow:'hidden', marginBottom:10 }}>
+
+        {/* My apps */}
+        <div style={{ padding:'12px 14px', borderBottom:'1px solid var(--border)' }}>
+          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between' }}>
+            <div style={{ minWidth:0 }}>
+              <div style={{ fontSize:13, fontWeight:500 }}>My apps</div>
+              <div style={{ fontSize:11, color:'var(--text-muted)', marginTop:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{myApps.map(id => PLATFORMS[id]?.name).filter(Boolean).join(', ')}</div>
+            </div>
+            <button onClick={() => {
+              if (editApps && myApps.length) save({ platforms: myApps })
+              setEditApps(e => !e)
+            }} disabled={editApps && !myApps.length} style={{ fontSize:12, color:'var(--teal)', background:'none', border:'1px solid var(--teal-light)', borderRadius:8, padding:'4px 10px', cursor:'pointer', fontWeight:500, flexShrink:0 }}>
+              {editApps ? 'Save' : 'Edit'}
+            </button>
+          </div>
+          {editApps && (
+            <div style={{ marginTop:10 }}>
+              {Object.entries(TYPE_LABEL).map(([type, label]) => {
+                const apps = PLATFORM_LIST.filter(p => p.type === type)
+                if (!apps.length) return null
+                return (
+                  <div key={type} style={{ marginBottom:8 }}>
+                    <div style={{ fontSize:10, fontWeight:600, color:'var(--text-muted)', textTransform:'uppercase', letterSpacing:'0.04em', marginBottom:4 }}>{label}</div>
+                    <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
+                      {apps.map(p => {
+                        const on = myApps.includes(p.id)
+                        return (
+                          <button key={p.id} onClick={() => setMyApps(list => on ? list.filter(x => x !== p.id) : [...list, p.id])}
+                            style={{ padding:'5px 11px', borderRadius:20, fontSize:12, fontWeight:500, cursor:'pointer', border: on ? '2px solid #141414' : '1px solid var(--border)', background: on ? '#141414' : 'var(--surface)', color: on ? '#fff' : 'var(--text-secondary)' }}>
+                            {on ? '✓ ' : ''}{p.name}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
+              {!myApps.length && <div style={{ fontSize:11, color:'var(--coral)' }}>Pick at least one app</div>}
+            </div>
+          )}
+        </div>
 
         {/* Weekly goal */}
         <div style={{ padding:'12px 14px', borderBottom:'1px solid var(--border)' }}>

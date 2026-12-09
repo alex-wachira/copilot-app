@@ -5,7 +5,7 @@
 // ============================================================
 
 import { demandNow } from './placesService'
-import { PLATFORMS } from './platforms'
+import { PLATFORMS, isOrderBased } from './platforms'
 import { allShifts, allTrips, hourLabel } from './realStats'
 
 // The driver's own average gross $/hr across all logged shifts
@@ -18,7 +18,7 @@ export function myHourlyRate() {
 
 export function buildWeekPlan(platforms = ['uber']) {
   const ride = platforms.some(id => PLATFORMS[id]?.type === 'rideshare')
-  const food = platforms.some(id => PLATFORMS[id]?.type === 'delivery')
+  const food = platforms.some(isOrderBased)
   const types = [...(ride ? ['downtown', 'nightlife'] : []), ...(food ? ['food'] : [])]
   const rate = myHourlyRate()
   const today = new Date(); today.setHours(0, 0, 0, 0)
