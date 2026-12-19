@@ -42,7 +42,8 @@ create policy "Drivers manage own shifts"
 
 -- ── Trips (individual gig deliveries/rides) ──────────────────
 create type if not exists platform_enum as enum (
-  'uber', 'lyft', 'doordash', 'ubereats', 'grubhub', 'instacart', 'other'
+  'uber', 'lyft', 'doordash', 'ubereats', 'grubhub', 'instacart', 'other',
+  'spark', 'shipt', 'gopuff', 'amazonflex', 'roadie'   -- see day10-platforms.sql
 );
 
 create table if not exists public.trips (
