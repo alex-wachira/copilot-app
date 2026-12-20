@@ -66,6 +66,14 @@ node["place"~"^(neighbourhood|suburb|quarter)$"]["name"]${a};out 400;`
   return places
 }
 
+// Army / air-force fields that slip past the Overpass tag filter.
+// Whole words only: "Fort Lauderdale-Hollywood International" or
+// "Fort Wayne International" are passenger airports and must stay.
+const MILITARY_NAME = /\b(army|air force|military|national guard|air base|afb|joint base|naval air station|air reserve)\b/i
+export function isMilitaryAirfield(name = '') {
+  return MILITARY_NAME.test(name || '')
+}
+
 function pos(el) {
   return el.lat != null ? { lat: el.lat, lng: el.lon } : { lat: el.center?.lat, lng: el.center?.lon }
 }
@@ -78,7 +86,7 @@ function groupPlaces(elements, center) {
     if (p.lat == null) continue
     if (t.aeroway === 'aerodrome') {
       // Passenger airports only — skip army/air-force fields
-      if (!/army|air force|military|national guard|air base|\bAFB\b|fort /i.test(t.name || '')) airports.push(p)
+      if (!isMilitaryAirfield(t.name)) airports.push(p)
     }
     else if (t.amenity === 'university') {
       // Skip campus offices/buildings tagged as "university" (e.g. "Fleet Services")
