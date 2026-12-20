@@ -15,7 +15,7 @@ import { PLATFORMS } from './platforms'
 import { store } from './userStorage'
 import {
   getActiveShift, getShiftHistory, replaceLocalData,
-  getDirtyIds, clearDirty, markDirty, newId, setShiftChangeListener,
+  getDirtyIds, getDirtySnapshot, clearDirty, markDirty, newId, setShiftChangeListener,
   getPendingDeletes, clearPendingDeletes,
 } from './shiftService'
 
@@ -84,28 +84,43 @@ function upgradeOldIds() {
 async function pushDirty() {
   if (!userId) return
   if (running) return running
+  const uid = userId            // the driver this upload belongs to
+  const signedOut = () => uid !== userId   // stop if they signed out / switched mid-upload
   running = (async () => {
-    const dirty = getDirtyIds()
+    const snapshot = getDirtySnapshot()
+    const dirty = Object.keys(snapshot)
     const deletes = getPendingDeletes()
     if (!dirty.length && !deletes.length) { setStatus('saved'); return }
     if (!navigator.onLine) { setStatus('offline'); return }
     setStatus('saving')
     const all = [getActiveShift(), ...getShiftHistory()].filter(Boolean)
-    const shifts = all.filter(s => dirty.includes(s.id))
+    const shifts = all.filter(s => s.id in snapshot)
     try {
       for (const table of ['trips', 'expenses']) {
         const ids = deletes.filter(d => d.table === table).map(d => d.id)
         if (ids.length) {
           const { error } = await supabase.from(table).delete().in('id', ids)
           if (error) throw error
+          if (signedOut()) return
         }
       }
       clearPendingDeletes(deletes)
-      for (const s of shifts) await pushShift(s)
-      // ids that are dirty but no longer exist locally can't be uploaded — drop them
-      clearDirty(dirty)
-      setStatus(getDirtyIds().length ? 'saving' : 'saved')
+      // One bad shift must not block the others: upload each separately
+      const failed = new Set()
+      let firstError = null
+      for (const s of shifts) {
+        try { await pushShift(s, uid) }
+        catch (e) { failed.add(s.id); firstError ||= e }
+        if (signedOut()) return
+      }
+      // Clear what was uploaded (and ids no longer on this phone). Shifts edited
+      // during the upload keep a newer revision, so they stay dirty.
+      clearDirty(Object.fromEntries(Object.entries(snapshot).filter(([id]) => !failed.has(id))))
+      if (firstError) throw firstError
+      if (getDirtyIds().length) { setStatus('saving'); schedulePush() }
+      else setStatus('saved')
     } catch (e) {
+      if (signedOut()) return
       console.error('Cloud save failed:', e?.message || e)
       setStatus(navigator.onLine ? 'error' : 'offline')
     }
@@ -113,10 +128,10 @@ async function pushDirty() {
   return running
 }
 
-async function pushShift(s) {
+async function pushShift(s, uid) {
   const { error: e1 } = await supabase.from('shifts').upsert({
     id: s.id,
-    user_id: userId,
+    user_id: uid,
     start_time: s.startTime,
     end_time: s.endTime || null,
     starting_mileage: s.startingMileage || null,
@@ -127,7 +142,7 @@ async function pushShift(s) {
   if (s.trips?.length) {
     const { error } = await supabase.from('trips').upsert(s.trips.map(t => ({
       id: t.id,
-      user_id: userId,
+      user_id: uid,
       shift_id: s.id,
       platform: PLATFORM_OK.includes(t.platform) ? t.platform : 'other',
       base_fare: t.payout || 0,
@@ -144,7 +159,7 @@ async function pushShift(s) {
   if (s.expenses?.length) {
     const { error } = await supabase.from('expenses').upsert(s.expenses.map(e => ({
       id: e.id,
-      user_id: userId,
+      user_id: uid,
       shift_id: s.id,
       category: e.category || 'other',
       amount: e.amount || 0,
@@ -158,12 +173,16 @@ async function pushShift(s) {
 // ── Download ─────────────────────────────────────────────────
 async function pullAll() {
   if (!userId || !navigator.onLine) return false
+  const uid = userId
   const { data, error } = await supabase
     .from('shifts')
     .select('id, start_time, end_time, starting_mileage, ending_mileage, trips(id, platform, base_fare, tip_amount, total_miles, started_at), expenses(id, category, amount, created_at)')
-    .eq('user_id', userId)
+    .eq('user_id', uid)
     .order('start_time', { ascending: false })
     .limit(500)
+  // Signed out (or another driver signed in) while downloading: never write
+  // this driver's shifts into someone else's storage drawer.
+  if (uid !== userId) return false
   if (error) { console.error('Cloud load failed:', error.message); setStatus('error'); return false }
 
   const cloud = (data || []).map(r => ({

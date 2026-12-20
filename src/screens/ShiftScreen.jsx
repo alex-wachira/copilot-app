@@ -64,7 +64,9 @@ export default function ShiftScreen({ driver }) {
     const end = Number(odoEnd) || 0
     if (end && start && end < start) { setOdoErr(`That's lower than your start reading (${start.toLocaleString()}). Check the number.`); return }
     if (end && start && end - start > 1500) { setOdoErr('That\'s over 1,500 miles in one shift — check the number.'); return }
-    const ended = endShift(end)
+    let ended
+    try { ended = endShift(end) }
+    catch { setOdoErr("Couldn't save this shift — your phone's storage may be full. Your shift is still running."); return }
     rememberOdo(end)
     if (end) setOdoStart(String(end))
     setEndSummary(computeShiftStats(ended))

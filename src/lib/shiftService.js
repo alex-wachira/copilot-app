@@ -20,21 +20,36 @@ export const newId = () => (crypto.randomUUID ? crypto.randomUUID()
 let onChange = null
 export function setShiftChangeListener(fn) { onChange = fn }
 
+// Dirty shifts are stored as { shiftId: revision }. Every change bumps the
+// revision, so a shift edited while an upload is in flight stays dirty and
+// its newer data is uploaded on the next push instead of being dropped.
+function readDirty() {
+  try {
+    const raw = JSON.parse(store.getItem(DIRTY_KEY) || '{}')
+    if (Array.isArray(raw)) return Object.fromEntries(raw.map(id => [id, 1])) // older builds stored a plain list
+    return raw && typeof raw === 'object' ? raw : {}
+  } catch { return {} }
+}
 export function markDirty(shiftId) {
   try {
-    const set = new Set(JSON.parse(store.getItem(DIRTY_KEY) || '[]'))
-    set.add(shiftId)
-    store.setItem(DIRTY_KEY, JSON.stringify([...set]))
-  } catch {}
+    const dirty = readDirty()
+    dirty[shiftId] = (dirty[shiftId] || 0) + 1
+    store.setItem(DIRTY_KEY, JSON.stringify(dirty))
+  } catch (e) {
+    console.error('Could not mark shift for cloud save:', e?.message || e)
+  }
   onChange?.()
 }
-export function getDirtyIds() {
-  try { return JSON.parse(store.getItem(DIRTY_KEY) || '[]') } catch { return [] }
-}
+export function getDirtyIds() { return Object.keys(readDirty()) }
+// Snapshot of { shiftId: revision } — pass it back to clearDirty after uploading
+export function getDirtySnapshot() { return readDirty() }
+// ids: an array clears those ids outright; a snapshot clears only shifts
+// that have not changed since the snapshot was taken.
 export function clearDirty(ids) {
-  const done = new Set(ids)
-  const left = getDirtyIds().filter(id => !done.has(id))
-  store.setItem(DIRTY_KEY, JSON.stringify(left))
+  const dirty = readDirty()
+  if (Array.isArray(ids)) ids.forEach(id => { delete dirty[id] })
+  else for (const [id, rev] of Object.entries(ids || {})) if (dirty[id] === rev) delete dirty[id]
+  store.setItem(DIRTY_KEY, JSON.stringify(dirty))
 }
 
 export function getPendingDeletes() {
@@ -160,12 +175,11 @@ export function endShift(endingMileage = 0) {
   if (!shift) return null
   shift.endTime = new Date().toISOString()
   shift.endingMileage = endingMileage
-  // Save to history
-  try {
-    const history = JSON.parse(store.getItem(HISTORY_KEY) || '[]')
-    history.unshift(shift)
-    store.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, HISTORY_LIMIT)))
-  } catch {}
+  // Save to history first. If that fails (e.g. storage full) let the error
+  // surface and keep the shift active — never delete a shift we couldn't save.
+  const history = getShiftHistory()
+  history.unshift(shift)
+  store.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, HISTORY_LIMIT)))
   store.removeItem(SHIFT_KEY)
   markDirty(shift.id)
   return shift

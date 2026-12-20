@@ -64,3 +64,19 @@ describe('shift tracking', () => {
     expect(computeShiftStats(getShiftHistory()[0]).drivenMiles).toBe(30)
   })
 })
+
+describe('cloud-save bookkeeping', () => {
+  it('reads the dirty list saved by older builds', async () => {
+    const { getDirtyIds } = await import('../src/lib/shiftService')
+    localStorage.setItem('copilot_sync_dirty:u1', JSON.stringify(['a', 'b']))
+    expect(getDirtyIds().sort()).toEqual(['a', 'b'])
+  })
+  it('ending a shift keeps it active if it cannot be saved', async () => {
+    const { startShift, endShift, getActiveShift } = await import('../src/lib/shiftService')
+    const s = startShift(100)
+    const orig = Storage.prototype.setItem
+    Storage.prototype.setItem = function (k, v) { if (k.startsWith('copilot_shift_history')) throw new Error('QuotaExceeded'); return orig.call(this, k, v) }
+    try { expect(() => endShift(120)).toThrow() } finally { Storage.prototype.setItem = orig }
+    expect(getActiveShift()?.id).toBe(s.id)
+  })
+})

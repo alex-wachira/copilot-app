@@ -41,9 +41,15 @@ create policy "Drivers manage own shifts"
   on public.shifts for all using (auth.uid() = user_id);
 
 -- ── Trips (individual gig deliveries/rides) ──────────────────
-create type if not exists platform_enum as enum (
-  'uber', 'lyft', 'doordash', 'ubereats', 'grubhub', 'instacart', 'other'
-);
+-- Postgres has no "create type if not exists", so guard it with a DO block.
+do $$ begin
+  if not exists (select 1 from pg_type where typname = 'platform_enum') then
+    create type public.platform_enum as enum (
+      'uber', 'lyft', 'doordash', 'ubereats', 'grubhub', 'instacart', 'other',
+      'spark', 'shipt', 'gopuff', 'amazonflex', 'roadie'   -- see day10-platforms.sql
+    );
+  end if;
+end $$;
 
 create table if not exists public.trips (
   id                uuid primary key default gen_random_uuid(),
@@ -101,14 +107,19 @@ create policy "Drivers manage own evaluations"
   on public.offer_evaluations for all using (auth.uid() = user_id);
 
 -- ── Expenses (tax deductions) ─────────────────────────────────
-create type if not exists expense_category as enum (
-  'fuel', 'maintenance', 'phone', 'tolls', 'insurance',
-  'car_wash', 'parking', 'supplies', 'other'
-);
+do $$ begin
+  if not exists (select 1 from pg_type where typname = 'expense_category') then
+    create type public.expense_category as enum (
+      'fuel', 'maintenance', 'phone', 'tolls', 'insurance',
+      'car_wash', 'parking', 'supplies', 'other'
+    );
+  end if;
+end $$;
 
 create table if not exists public.expenses (
   id            uuid primary key default gen_random_uuid(),
   user_id       uuid references public.drivers on delete cascade not null,
+  shift_id      uuid references public.shifts on delete set null,  -- sent by cloudSync.pushShift
   category      expense_category not null default 'other',
   amount        numeric(8,2) not null,
   description   text,
