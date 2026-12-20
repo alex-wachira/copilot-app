@@ -8,6 +8,7 @@ import { join } from 'node:path'
 
 const root = process.cwd()
 const vercel = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8'))
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
 const globalHeaders = Object.fromEntries(
   vercel.headers
@@ -56,4 +57,10 @@ describe('transport security', () => {
     expect(offenders).toEqual([])
   })
 
+  it('requires a Node.js version that ships OpenSSL 3.5 (hybrid PQ TLS by default)', () => {
+    const floor = /(\d+)\.(\d+)/.exec(pkg.engines?.node ?? '')
+    expect(floor).toBeTruthy()
+    const [major, minor] = [Number(floor[1]), Number(floor[2])]
+    expect(major > 22 || (major === 22 && minor >= 20)).toBe(true)
+  })
 })
