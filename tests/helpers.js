@@ -1,7 +1,11 @@
 // Build fake logged shifts for tests
 const H = 3600e3
 export function makeShift({ daysAgo = 0, hours = 3, trips = [], expenses = [], start, end, startOdo, endOdo } = {}) {
-  const st = start ? new Date(start) : new Date(Date.now() - daysAgo * 864e5 - hours * H)
+  // Default: a shift ending now, but never starting before local midnight of its day,
+  // so "today" tests don't fail when the suite runs just after midnight.
+  const dayStart = new Date(Date.now() - daysAgo * 864e5); dayStart.setHours(0, 1, 0, 0)
+  const st = start ? new Date(start)
+    : new Date(Math.max(Date.now() - daysAgo * 864e5 - hours * H, dayStart.getTime()))
   const en = end ? new Date(end) : new Date(st.getTime() + hours * H)
   return {
     id: crypto.randomUUID(),
