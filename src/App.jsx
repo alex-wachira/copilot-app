@@ -37,7 +37,12 @@ export default function App() {
   const [booting, setBooting] = useState(true)   // true while we check for a saved login
   const [tab, setTabRaw]    = useState('home')
   const [prevTab, setPrevTab] = useState(null)   // which screen they were on before opening Feedback
-  const setTab = (t) => setTabRaw(cur => { if (cur !== 'more' && cur !== t) setPrevTab(cur); return t })
+  // Remember the previous screen outside the state updater (updaters must be pure —
+  // StrictMode runs them twice)
+  const setTab = (t) => {
+    if (tab !== 'more' && tab !== t) setPrevTab(tab)
+    setTabRaw(t)
+  }
   const [avatar, setAvatar] = useState(null)
   const [recoveryMode, setRecoveryMode] = useState(false)
   const [dataTick, setDataTick] = useState(0)   // bumps when cloud data arrives → screens redraw

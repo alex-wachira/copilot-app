@@ -26,16 +26,21 @@ export default function FeedbackScreen({ onBack, lastScreen }) {
   const send = async () => {
     if (message.trim().length < 3) return
     setSending(true); setError('')
-    const { error } = await supabase.from('feedback').insert({
-      kind,
-      message: message.trim().slice(0, 2000),
-      screen: lastScreen || null,
-      device: navigator.userAgent.slice(0, 200),
-      app_version: APP_VERSION,
-    })
-    setSending(false)
-    if (error) { setError('Could not send — check your connection and try again.'); return }
-    setSent(true); setMessage('')
+    try {
+      const { error } = await supabase.from('feedback').insert({
+        kind,
+        message: message.trim().slice(0, 2000),
+        screen: lastScreen || null,
+        device: navigator.userAgent.slice(0, 200),
+        app_version: APP_VERSION,
+      })
+      if (error) throw error
+      setSent(true); setMessage('')
+    } catch {
+      setError('Could not send — check your connection and try again.')
+    } finally {
+      setSending(false)   // never leave the button stuck on "Sending..."
+    }
   }
 
   return (

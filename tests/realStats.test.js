@@ -1,3 +1,4 @@
+/* global process */
 import { describe, it, expect } from 'vitest'
 import { periodStats, taxSummary, insights, aiSummary, IRS_MILEAGE_RATE } from '../src/lib/realStats'
 import { makeShift, saveHistory } from './helpers'
@@ -44,5 +45,31 @@ describe('numbers shown on Home / Earnings / Taxes', () => {
     const year = new Date().getFullYear()
     saveHistory([makeShift({ start: new Date(year, 0, 5, 9).toISOString(), trips: [['uber', 5, 0, 50]] })])
     expect(taxSummary(undefined, new Date(year, 1, 1)).net).toBe(0)
+  })
+})
+
+describe('week bars around a clock change', () => {
+  it('a late-Sunday trip in the week clocks fall back still lands on Sunday', async () => {
+    const { vi } = await import('vitest')
+    const prevTZ = process.env.TZ
+    process.env.TZ = 'America/New_York'
+    vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-01T23:55:00-05:00')) // Sun Nov 1, after DST ended
+    try {
+      const { weekBars } = await import('../src/lib/realStats')
+      const shift = makeShift({ start: '2026-11-01T22:00:00-05:00', end: '2026-11-01T23:50:00-05:00', trips: [['uber', 30, 5, 8]] })
+      shift.trips[0].loggedAt = '2026-11-01T23:40:00-05:00'
+      const bars = weekBars([shift])
+      expect(bars.find(b => b.label === 'Sun').val).toBe(35)
+    } finally { vi.useRealTimers(); process.env.TZ = prevTZ }
+  })
+})
+
+describe('5-day streak achievement', () => {
+  it('needs 5 consecutive days, not just any history', async () => {
+    const { longestStreak } = await import('../src/lib/shiftService')
+    const on = (d) => makeShift({ start: `2026-03-${d}T15:00:00`, hours: 2 })
+    expect(longestStreak([on('02'), on('03'), on('05')])).toBe(2)
+    expect(longestStreak([on('02'), on('03'), on('04'), on('05'), on('06')])).toBe(5)
+    expect(longestStreak([])).toBe(0)
   })
 })
