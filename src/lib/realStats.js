@@ -72,11 +72,11 @@ export function platformToday(platforms, shifts = allShifts()) {
 export function weekBars(shifts = allShifts()) {
   const start = periodStart('week')
   const labels = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+  const end = new Date(start); end.setDate(end.getDate() + 7) // calendar days, so DST weeks (23h/25h days) still line up
   const vals = new Array(7).fill(0)
   for (const t of allTrips(shifts)) {
-    if (t.at < start) continue
-    const i = Math.floor((t.at - start) / 864e5)
-    if (i >= 0 && i < 7) vals[i] += (t.payout || 0) + (t.tip || 0)
+    if (t.at < start || t.at >= end) continue
+    vals[(t.at.getDay() + 6) % 7] += (t.payout || 0) + (t.tip || 0) // Mon=0
   }
   return labels.map((label, i) => ({ label, val: r2(vals[i]) }))
 }

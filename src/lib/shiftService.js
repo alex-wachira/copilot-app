@@ -20,21 +20,36 @@ export const newId = () => (crypto.randomUUID ? crypto.randomUUID()
 let onChange = null
 export function setShiftChangeListener(fn) { onChange = fn }
 
+// Dirty shifts are stored as { shiftId: revision }. Every change bumps the
+// revision, so a shift edited while an upload is in flight stays dirty and
+// its newer data is uploaded on the next push instead of being dropped.
+function readDirty() {
+  try {
+    const raw = JSON.parse(store.getItem(DIRTY_KEY) || '{}')
+    if (Array.isArray(raw)) return Object.fromEntries(raw.map(id => [id, 1])) // older builds stored a plain list
+    return raw && typeof raw === 'object' ? raw : {}
+  } catch { return {} }
+}
 export function markDirty(shiftId) {
   try {
-    const set = new Set(JSON.parse(store.getItem(DIRTY_KEY) || '[]'))
-    set.add(shiftId)
-    store.setItem(DIRTY_KEY, JSON.stringify([...set]))
-  } catch {}
+    const dirty = readDirty()
+    dirty[shiftId] = (dirty[shiftId] || 0) + 1
+    store.setItem(DIRTY_KEY, JSON.stringify(dirty))
+  } catch (e) {
+    console.error('Could not mark shift for cloud save:', e?.message || e)
+  }
   onChange?.()
 }
-export function getDirtyIds() {
-  try { return JSON.parse(store.getItem(DIRTY_KEY) || '[]') } catch { return [] }
-}
+export function getDirtyIds() { return Object.keys(readDirty()) }
+// Snapshot of { shiftId: revision } — pass it back to clearDirty after uploading
+export function getDirtySnapshot() { return readDirty() }
+// ids: an array clears those ids outright; a snapshot clears only shifts
+// that have not changed since the snapshot was taken.
 export function clearDirty(ids) {
-  const done = new Set(ids)
-  const left = getDirtyIds().filter(id => !done.has(id))
-  store.setItem(DIRTY_KEY, JSON.stringify(left))
+  const dirty = readDirty()
+  if (Array.isArray(ids)) ids.forEach(id => { delete dirty[id] })
+  else for (const [id, rev] of Object.entries(ids || {})) if (dirty[id] === rev) delete dirty[id]
+  store.setItem(DIRTY_KEY, JSON.stringify(dirty))
 }
 
 export function getPendingDeletes() {
@@ -160,12 +175,11 @@ export function endShift(endingMileage = 0) {
   if (!shift) return null
   shift.endTime = new Date().toISOString()
   shift.endingMileage = endingMileage
-  // Save to history
-  try {
-    const history = JSON.parse(store.getItem(HISTORY_KEY) || '[]')
-    history.unshift(shift)
-    store.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, HISTORY_LIMIT)))
-  } catch {}
+  // Save to history first. If that fails (e.g. storage full) let the error
+  // surface and keep the shift active — never delete a shift we couldn't save.
+  const history = getShiftHistory()
+  history.unshift(shift)
+  store.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, HISTORY_LIMIT)))
   store.removeItem(SHIFT_KEY)
   markDirty(shift.id)
   return shift
@@ -224,7 +238,7 @@ function round2(n) { return Math.round(n * 100) / 100 }
 // ── Achievements ──────────────────────────────────────────────
 export const ACHIEVEMENTS = [
   { id: 'first_shift',   emoji: '🚀', label: 'First Shift',      desc: 'Complete your first tracked shift',    check: (h) => h.length >= 1 },
-  { id: 'streak_5',      emoji: '🔥', label: '5-Day Streak',     desc: 'Drive 5 days in a row',                check: () => true },
+  { id: 'streak_5',      emoji: '🔥', label: '5-Day Streak',     desc: 'Drive 5 days in a row',                check: (h) => longestStreak(h) >= 5 },
   { id: 'century',       emoji: '💯', label: 'Century Club',     desc: 'Earn $100+ in one shift',              check: (h) => h.some(s => computeShiftStats(s)?.grossEarnings >= 100) },
   { id: 'road_warrior',  emoji: '🛣️', label: 'Road Warrior',     desc: 'Drive 100+ miles in one shift',        check: (h) => h.some(s => computeShiftStats(s)?.totalMiles >= 100) },
   { id: 'rate_master',   emoji: '⚡', label: 'Rate Master',      desc: 'Hit $30+/hr gross in a shift',          check: (h) => h.some(s => computeShiftStats(s)?.grossPerHour >= 30) },
@@ -232,6 +246,18 @@ export const ACHIEVEMENTS = [
   { id: 'tip_magnet',    emoji: '💰', label: 'Tip Magnet',       desc: 'Collect $50+ tips in one shift',       check: (h) => h.some(s => computeShiftStats(s)?.totalTips >= 50) },
   { id: 'marathon',      emoji: '🏃', label: 'Marathon',         desc: 'Work an 8+ hour shift',                check: (h) => h.some(s => computeShiftStats(s)?.hoursElapsed >= 8) },
 ]
+
+// Longest run of consecutive calendar days with at least one shift
+export function longestStreak(history) {
+  const days = [...new Set(history.map(s => { const d = new Date(s.startTime); d.setHours(0, 0, 0, 0); return d.getTime() }))].sort((a, b) => a - b)
+  let best = 0, run = 0, prev = null
+  for (const t of days) {
+    const next = prev && new Date(prev); next?.setDate(next.getDate() + 1)
+    run = next && next.getTime() === t ? run + 1 : 1
+    best = Math.max(best, run); prev = t
+  }
+  return best
+}
 
 export function getUnlockedAchievements() {
   const history = getShiftHistory()

@@ -3,7 +3,7 @@ import { PLATFORMS, PLATFORM_LIST, TYPE_LABEL } from '../lib/platforms'
 import { Card, SectionLabel } from '../components/UI'
 import { getUnlockedAchievements } from '../lib/shiftService'
 import { searchCities, saveCity, loadCity } from '../lib/cityService'
-import { startUpgrade, isPro } from '../lib/proService'
+import { isPro } from '../lib/proService'
 
 const PRO_FEATURES = [
   { icon: 'robot', label: 'Co-Pilot AI assistant', desc: 'Coaching based on your own logged earnings' },
@@ -68,9 +68,6 @@ export default function ProfileScreen({ driver, avatar, onAvatarChange, onDriver
     setCityRes([])
   }
 
-  const handleUpgrade = () => {
-    startUpgrade(driver?.email)
-  }
   const [notifications, setNotifs]  = useState(true)
   const [darkMode, setDarkMode]     = useState(() => localStorage.getItem('copilot_theme') === 'dark')
   const [uploading, setUploading]   = useState(false)
@@ -84,7 +81,6 @@ export default function ProfileScreen({ driver, avatar, onAvatarChange, onDriver
     localStorage.setItem('copilot_theme', next ? 'dark' : 'light')
   }
   const fileRef                     = useRef(null)
-  const platforms                   = driver?.platforms || ['uber']
 
   const handleAvatarChange = (e) => {
     const file = e.target.files[0]
